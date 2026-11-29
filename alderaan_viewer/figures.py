@@ -25,7 +25,7 @@ COLORS = ("#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b", "#e3
 MAX_FOLDED_PTS = 20000
 TRANSITS_PER_PAGE = 9
 N_BINS_CORNER = 40
-SMOOTH_BINS = 1.0  # corner Gaussian smoothing sigma, in bins
+SMOOTH_BINS = 2.0  # corner Gaussian smoothing sigma, in bins
 # corner contours (as dynesty cornerplot): mass inside 0.5, 1, 1.5, 2 sigma,
 # outermost first
 CONTOUR_MASS = (1 - np.exp(-0.5 * np.array([2.0, 1.5, 1.0, 0.5]) ** 2)).tolist()
@@ -668,7 +668,7 @@ def _mass_levels(h, fractions):
 
 def _smoothed_range(x, w, lo, hi):
     """
-    0.15% / 99.95% points of the smoothed 1D distribution of x, as drawn
+    0.15% / 99.85% points of the smoothed 1D distribution of x, as drawn
 
     The histogram has the bin width of (lo, hi) and extends 4 bins past each
     side, so that the mass smoothing moves outward is kept.
@@ -681,7 +681,7 @@ def _smoothed_range(x, w, lo, hi):
     # cumulative weight at the bin edges, with the weight below the histogram
     below = w[x < lo - pad].sum()
     cum = (below + np.concatenate([[0], np.cumsum(h)])) / w.sum()
-    return np.interp([0.0015, 0.9995], cum, edges).tolist()
+    return np.interp([0.0015, 0.9985], cum, edges).tolist()
 
 
 def _three_ticks(lo, hi):
@@ -717,21 +717,21 @@ def corner(results, n, params, name):
 
     w = results.posteriors.weights()
     x = _corner_samples(results, n, every)
-    # one call per param (one sort): 0.15 / 99.95 (start of the axis range), then
+    # one call per param (one sort): 0.15 / 99.85 (start of the axis range), then
     # the 15.9 / 50 / 84.1 lines
     pct = {
-        p: weighted_percentile(x[p], [0.15, 99.95, 15.9, 50, 84.1], w) for p in every
+        p: weighted_percentile(x[p], [0.15, 99.85, 15.9, 50, 84.1], w) for p in every
     }
     ranges = {p: _smoothed_range(x[p], w, *pct[p][:2]) for p in every}
     labels = {p: "DUR14 [hr]" if p == "DUR14" else p for p in every}
     # C0 and C1 (small offsets about 0) keep plotly's automatic ticks
     ticks = {p: {} if p in ("C0", "C1") else _three_ticks(*ranges[p]) for p in every}
     # IMPACT: always 0 to 1 + max ROR (grazing limit), fixed ticks. Max ROR is
-    # the 99.95% weighted percentile, as the ROR axis: the raw sample maximum
+    # the 99.85% weighted percentile, as the ROR axis: the raw sample maximum
     # comes from samples of negligible weight
     if "IMPACT" in every:
         ror = _corner_samples(results, n, ["ROR"])["ROR"]
-        ror_max = weighted_percentile(ror, 99.95, w=w)
+        ror_max = weighted_percentile(ror, 99.85, w=w)
         ranges["IMPACT"] = [0.0, 1.0 + ror_max]
         ticks["IMPACT"] = {
             "tickmode": "array",
